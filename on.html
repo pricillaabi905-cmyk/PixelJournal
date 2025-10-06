@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My Blog Site</title>
+<style>
+  body {
+    font-family: system-ui, sans-serif;
+    background: #f4f4f4;
+    margin: 0;
+    padding: 0;
+    color: #222;
+  }
+  .container {
+    max-width: 800px;
+    margin: auto;
+    padding: 20px;
+    background: #fff;
+  }
+  h1 {
+    text-align: center;
+  }
+  .post {
+    border-bottom: 1px solid #ccc;
+    padding: 10px 0;
+  }
+  .meta {
+    color: #666;
+    font-size: 0.9em;
+  }
+  .btn {
+    background: #007bff;
+    color: #fff;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .btn:hover {
+    background: #0056b3;
+  }
+  textarea, input {
+    width: 100%;
+    padding: 8px;
+    margin-top: 5px;
+  }
+  #create-post {
+    background: #eee;
+    padding: 10px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+  }
+  .comment-box {
+    margin-top: 15px;
+    padding: 10px;
+    border-radius: 8px;
+    background: #f8f8f8;
+  }
+  .comment {
+    background: #e7f1ff;
+    margin-top: 8px;
+    padding: 8px;
+    border-radius: 5px;
+  }
+  .back-btn {
+    display: inline-block;
+    margin-bottom: 10px;
+    cursor: pointer;
+    color: #007bff;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>My Blog Site 📝</h1>
+  
+  <div id="home-view">
+    <div id="create-post">
+      <h3>Create New Blog</h3>
+      <input type="text" id="new-title" placeholder="Post Title" />
+      <textarea id="new-content" placeholder="Write your blog content..."></textarea>
+      <button class="btn" id="add-post">Add Post</button>
+    </div>
+
+    <h2>All Posts</h2>
+    <div id="posts"></div>
+  </div>
+
+  <div id="post-view" style="display:none;">
+    <div class="back-btn" id="back-btn">← Back</div>
+    <div id="post-content"></div>
+    <div class="comment-box">
+      <h3>Comments</h3>
+      <div id="comment-list"></div>
+      <input type="text" id="comment-name" placeholder="Your name" />
+      <textarea id="comment-text" placeholder="Write a comment..."></textarea>
+      <button class="btn" id="add-comment">Post Comment</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // --- DATA STORAGE ---
+  function getPosts() {
+    return JSON.parse(localStorage.getItem("blog-posts") || "[]");
+  }
+  function savePosts(posts) {
+    localStorage.setItem("blog-posts", JSON.stringify(posts));
+  }
+
+  // --- RENDER BLOG LIST ---
+  const postsDiv = document.getElementById("posts");
+  const homeView = document.getElementById("home-view");
+  const postView = document.getElementById("post-view");
+  const postContent = document.getElementById("post-content");
+  const backBtn = document.getElementById("back-btn");
+
+  function renderPosts() {
+    const posts = getPosts();
+    postsDiv.innerHTML = "";
+    if (posts.length === 0) {
+      postsDiv.innerHTML = "<p>No blog posts yet. Create one above!</p>";
+      return;
+    }
+    posts.forEach((post, idx) => {
+      const div = document.createElement("div");
+      div.className = "post";
+      div.innerHTML = `
+        <h3>${post.title}</h3>
+        <p class="meta">${new Date(post.date).toLocaleString()}</p>
+        <p>${post.content.substring(0, 150)}...</p>
+        <button class="btn" onclick="viewPost(${idx})">Read More</button>
+      `;
+      postsDiv.appendChild(div);
+    });
+  }
+
+  // --- CREATE NEW POST ---
+  document.getElementById("add-post").onclick = () => {
+    const title = document.getElementById("new-title").value.trim();
+    const content = document.getElementById("new-content").value.trim();
+    if (!title || !content) {
+      alert("Please enter a title and content!");
+      return;
+    }
+    const posts = getPosts();
+    posts.push({ title, content, date: new Date(), id: Date.now() });
+    savePosts(posts);
+    document.getElementById("new-title").value = "";
+    document.getElementById("new-content").value = "";
+    renderPosts();
+  };
+
+  // --- VIEW SINGLE POST ---
+  function viewPost(index) {
+    const posts = getPosts();
+    const post = posts[index];
+    if (!post) return;
+    homeView.style.display = "none";
+    postView.style.display = "block";
+    postContent.innerHTML = `
+      <h2>${post.title}</h2>
+      <p class="meta">${new Date(post.date).toLocaleString()}</p>
+      <p>${post.content}</p>
+    `;
+    renderComments(post.id);
+    document.getElementById("add-comment").onclick = () => addComment(post.id);
+  }
+
+  backBtn.onclick = () => {
+    homeView.style.display = "block";
+    postView.style.display = "none";
+    renderPosts();
+  };
+
+  // --- COMMENTS ---
+  function getComments(postId) {
+    return JSON.parse(localStorage.getItem("comments-" + postId) || "[]");
+  }
+  function saveComments(postId, comments) {
+    localStorage.setItem("comments-" + postId, JSON.stringify(comments));
+  }
+
+  function renderComments(postId) {
+    const list = document.getElementById("comment-list");
+    const comments = getComments(postId);
+    list.innerHTML = comments.length
+      ? comments.map(c => `
+          <div class="comment">
+            <strong>${c.name}</strong>
+            <p>${c.text}</p>
+            <small>${new Date(c.date).toLocaleString()}</small>
+          </div>
+        `).join("")
+      : "<p>No comments yet.</p>";
+  }
+
+  function addComment(postId) {
+    const name = document.getElementById("comment-name").value.trim() || "Anonymous";
+    const text = document.getElementById("comment-text").value.trim();
+    if (!text) {
+      alert("Please write something!");
+      return;
+    }
+    const comments = getComments(postId);
+    comments.push({ name, text, date: new Date() });
+    saveComments(postId, comments);
+    document.getElementById("comment-name").value = "";
+    document.getElementById("comment-text").value = "";
+    renderComments(postId);
+  }
+
+  // --- INIT ---
+  renderPosts();
+</script>
+</body>
+</html>
